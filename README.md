@@ -1,43 +1,40 @@
-This project aims to provide a web-based tool for visualizing and exploring Merc area files (.are) used in Merc-based MUDs (Multi-User Dungeons).
+# Mangus Cartographica
 
-Table of Contents
+Mangus'un Türkçe `.are` dosyalarını gezmek ve düzenlemek için yerel bir harita editörü. UzakDiyarlar ARE Visualizer projesinin devamıdır. Oyun verileri [Mangus deposunda](https://github.com/Mautrak/mangus) bulunur.
 
-    Introduction
-    Technologies Used
-    Usage
-    Area File Format
+## Çalıştırma
 
-Introduction
+Node.js 22 veya üzeri ve npm gerekir. İki depoyu aynı dizine klonladığınızda editör `../mangus/area` klasörünü bulur.
 
-Merc area files (.are) define the world of a Merc-based MUD, including mobiles, objects, rooms, resets, shops, and special procedures. This visualizer allows you to easily view and navigate through the contents of .are files, providing a user-friendly interface to explore and understand the structure and elements of a Merc MUD world.
-Features
+```sh
+git clone https://github.com/Mautrak/mangus.git
+git clone https://github.com/Mautrak/mangus-are-visualizer.git
+cd mangus-are-visualizer
+npm ci
+npm run build
+npm start
+```
 
-    View and navigate through Merc area files (.are)
-    Display detailed information about mobiles, objects, rooms, resets, shops, and special procedures
-    Intuitive and user-friendly interface
-    Cross-platform compatibility (web-based)
-Technologies Used
+Tarayıcıda [editörü açın](http://127.0.0.1:3001). Başka bir alan klasörüyle çalışmak için üst çubukta **Dizini Aç** düğmesini kullanın veya `npm start -- --dir "/oyun/area"` komutuyla başlayın. Geliştirme sırasında `npm run dev` arayüzü ve API'yi birlikte başlatır. [Geliştirme arayüzünü açın](http://localhost:5173).
 
-    Node.js
-    React
-    Django
-    HTML/CSS
-Usage
+## Haritada gezinme
 
-    Upload or select a Merc area file (.are) using the provided interface.
-    Navigate through the different sections of the area file, such as mobiles, objects, rooms, resets, shops, and special procedures.
-    Click on individual elements to view their detailed information and properties.
-    Use the search and filtering options to quickly find specific elements within the area file.
-Area File Format
+- **Oda çevresi** seçili odayı ve doğrudan çıkışlarını gösterir. Komşu odaya tıklayarak yürüyün. Yukarı ve aşağı çıkışlar ayrı yüksekliklerde, başka bir bölgeye giden geçitler mavi görünür.
+- **Bölge planı** tüm odaları gösterir. Oda arayabilir, kat seçebilir, yakınlaştırabilir veya düğümleri sürükleyerek görünümü düzenleyebilirsiniz.
+- **Katmanlı 3B** aynı ağı eğik açıdan gösterir. **Döndür** ile bakış açısını çeyrek tur değiştirin. Kat yükseklikleri odalar arasındaki çıkışlardan hesaplanır.
+- **Diyarda Ara** (`⌘K` veya `Ctrl+K`) dizindeki odaları, yaratıkları, eşyaları ve yardım başlıklarını bulur. Bir sonuç seçtiğinizde ilgili kayıt açılır.
 
-Merc area files (.are) follow a specific format that defines the various elements of a MUD world. The visualizer supports the standard Merc area file format, which includes the following sections:
+## Düzenleme ve kayıt
 
-    #AREA: Defines the area name and level range.
-    #HELPS: Contains help texts for the area.
-    #MOBILES: Defines the mobiles (NPCs) in the area.
-    #OBJECTS: Defines the objects in the area.
-    #ROOMS: Defines the rooms in the area.
-    #RESETS: Specifies the reset behavior for the area.
-    #SHOPS: Defines shopkeepers and their inventories.
-    #SPECIALS: Assigns special procedures to mobiles.
-    #$: Marks the end of the area file.
+Oda açıklamalarını, çıkışları, yaratıkları, eşyaları, resetleri, dükkânları, özel işlevleri, program atamalarını, yardım metinlerini ve sosyal komutları ilgili sekmelerden düzenleyebilirsiniz. **Denetim / Diff / Ham** sekmesinde eksik hedefleri inceleyebilir, değişiklikleri karşılaştırabilir veya ham metni düzenleyebilirsiniz. Ham metin üzerinde çalışırken önce **Ham Metni Uygula**, ardından **Kaydet** düğmesine basın.
+
+**Kaydet** açık dizindeki dosyaya yazar. **İndir** tarayıcıdan bir kopya verir. **Yükle** başka bir dosyayı çalışma alanına alır. Dosya dışarıdan değişirse editör kaydı durdurur ve düzenlemenizi indirmenize izin verir. Yeni bir bölgenin oyunun açılışında yüklenmesi için adını Mangus'un `area.lst` dosyasına ekleyin.
+
+## Doğrulama
+
+```sh
+npm test
+npm run verify:are
+```
+
+İlk komut biçim ve kayıt davranışını geçici dosyalarla sınar. İkinci komut Mangus dizinindeki her dosyayı okur, değişiklik yapılmadığında metnin birebir korunduğunu ve bir oda düzenlemesinin tekrar okunabildiğini denetler. Başka bir veri kümesi için `npm run verify:are -- "/oyun/area"` kullanın.
