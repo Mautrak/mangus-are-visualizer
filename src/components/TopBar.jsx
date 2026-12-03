@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { hosted } from '../workspace/index.js';
 import {
   Compass,
   FolderOpen,
@@ -52,7 +53,9 @@ export default function TopBar({
       </div>
 
       <div className="topbar-center">
-        <form className="dir-form" onSubmit={submitDir}>
+        {hosted ? <span className="hosted-storage">
+          Kayıt yeri: Bu tarayıcı · <a href="/world/credits.txt" target="_blank" rel="noreferrer">Kaynaklar</a>
+        </span> : <form className="dir-form" onSubmit={submitDir}>
           <FolderOpen size={14} style={{ color: 'var(--gold)' }} />
           <input
             className="dir-input"
@@ -64,7 +67,7 @@ export default function TopBar({
           <button type="submit" className="btn btn-sm btn-ghost">
             Dizini Aç
           </button>
-        </form>
+        </form>}
 
         <button
           type="button"
@@ -124,7 +127,7 @@ export default function TopBar({
               className={`btn btn-sm ${isDirty ? 'btn-gold' : ''}`}
               onClick={onSaveFile}
               disabled={isSaving || !isDirty}
-              title="Değişiklikleri diske kaydet (Ctrl/Cmd + S)"
+              title={hosted ? 'Bu tarayıcıya kaydet (Ctrl/Cmd + S)' : 'Diske kaydet (Ctrl/Cmd + S)'}
             >
               <Save size={13} />
               <span>{isSaving ? 'Kaydediliyor...' : isDirty ? 'Kaydet *' : 'Kaydedildi'}</span>

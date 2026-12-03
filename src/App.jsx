@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseAreFile } from '../shared/areParser.js';
 import { serializeAreFile } from '../shared/areSerializer.js';
 import { AREA_FLAGS, decodeFlagNames } from '../shared/mangusTables.js';
+import { hosted, workspace } from './workspace/index.js';
 import TopBar from './components/TopBar.jsx';
 import AreaSidebar from './components/AreaSidebar.jsx';
 import MapExplorer from './components/MapExplorer.jsx';
@@ -67,9 +68,7 @@ export default function App() {
 
   const loadDirectory = useCallback(async () => {
     try {
-      const res = await fetch('/api/areas');
-      const snap = await res.json();
-      if (!res.ok) throw new Error(snap.error || 'Dizin okunamadı');
+      const snap = await workspace.list();
       applySnapshot(snap);
       if (snap.areas?.length > 0) {
         const preferred = snap.areas.find((a) => a.filename === 'selenge.are') || snap.areas[0];
@@ -91,9 +90,7 @@ export default function App() {
     const controller = new AbortController();
     async function loadSelected() {
       try {
-        const res = await fetch(`/api/areas/${encodeURIComponent(selectedFilename)}?directory=${encodeURIComponent(directory)}`, { signal: controller.signal });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
+        const data = await workspace.open(selectedFilename, directory, controller.signal);
         if (controller.signal.aborted) return;
         setLoadedMap((prev) => prev[selectedFilename] ? prev : ({
           ...prev, [selectedFilename]: { parsed: data.parsed, originalRaw: data.raw },
@@ -134,17 +131,11 @@ export default function App() {
     saving.current = true;
     setIsSaving(true);
     try {
-      const res = await fetch(`/api/areas/${encodeURIComponent(selectedFilename)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          directory,
-          expectedRaw: currentEntry.localOnly ? null : currentEntry.originalRaw,
-          raw: serializeAreFile(currentEntry.parsed, currentEntry.sourceRaw ?? currentEntry.originalRaw),
-        }),
+      const data = await workspace.save(selectedFilename, {
+        directory,
+        expectedRaw: currentEntry.localOnly ? null : currentEntry.originalRaw,
+        raw: serializeAreFile(currentEntry.parsed, currentEntry.sourceRaw ?? currentEntry.originalRaw),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Kaydetme hatası');
       setLoadedMap((prev) => {
         const latest = prev[selectedFilename];
         if (!latest) return prev;
@@ -154,9 +145,8 @@ export default function App() {
         return { ...prev, [selectedFilename]: saved };
       });
       // Refresh directory summary
-      const snapRes = await fetch('/api/areas');
-      applySnapshot(await snapRes.json());
-      showToast(`${selectedFilename} diske kaydedildi.`);
+      applySnapshot(await workspace.list());
+      showToast(`${selectedFilename} ${hosted ? 'bu tarayıcıya' : 'diske'} kaydedildi.`);
     } catch (err) {
       showToast(err.message, 'err');
     } finally {
@@ -203,13 +193,7 @@ export default function App() {
     if (saving.current) return;
     if (dirtyFiles.size && !window.confirm('Kaydedilmemiş değişiklikler bırakılsın mı?')) return;
     try {
-      const res = await fetch('/api/directory', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ directory: nextDir }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await workspace.changeDirectory(nextDir);
       setLoadedMap({});
       setActiveTab(data.areas?.[0]?.counts.rooms ? 'map' : 'helps');
       applySnapshot(data);
@@ -267,19 +251,12 @@ export default function App() {
     const name = window.prompt('Yeni bölge dosya adı (ör. ejder_vadisi.are):', 'yeni_bolge.are');
     if (!name) return;
     try {
-      const res = await fetch('/api/areas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: name, directory }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await workspace.create(name, directory);
       setLoadedMap((prev) => ({
         ...prev,
         [data.filename]: { parsed: data.parsed, originalRaw: data.raw, localOnly: false },
       }));
-      const snapRes = await fetch('/api/areas');
-      applySnapshot(await snapRes.json());
+      applySnapshot(await workspace.list());
       setSelectedFilename(data.filename);
       setActiveTab('overview');
       showToast(`${data.filename} oluşturuldu.`);

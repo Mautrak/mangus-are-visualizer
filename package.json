@@ -10,7 +10,8 @@
     "start": "node server/index.js --production",
     "server": "node server/index.js",
     "verify:are": "node scripts/verify_all_are.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build:hosted": "vite build --mode hosted && node scripts/build-world.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

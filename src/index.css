@@ -1019,3 +1019,6 @@ textarea {
   .tabs-bar { overflow-x: auto; }
   .topbar-actions { flex-shrink: 1; }
 }
+
+.hosted-storage { color: var(--text-secondary); font-size: 12px; }
+.hosted-storage a { color: var(--gold-bright); }

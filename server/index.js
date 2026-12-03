@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createEmptyArea, parseAreFile } from '../shared/areParser.js';
+import { directorySnapshot, indexArea, searchCatalog } from '../shared/areaCatalog.js';
 import { serializeAreFile } from '../shared/areSerializer.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -79,7 +80,7 @@ function loadAreaCached(fullPath, filename) {
   }
   const raw = fs.readFileSync(fullPath, 'utf8');
   const parsed = parseAreFile(raw, filename);
-  const entry = { mtimeMs: stat.mtimeMs, raw, parsed };
+  const entry = { mtimeMs: stat.mtimeMs, raw, parsed, index: indexArea(parsed) };
   parseCache.set(fullPath, entry);
   return entry;
 }
@@ -94,98 +95,14 @@ function buildDirectorySnapshot() {
     };
   }
 
-  const areaList = readAreaListOrder(activeDir);
-  const listPos = new Map(areaList.map((name, idx) => [name, idx]));
-
-  const dirFiles = listAreaFiles();
-
-  dirFiles.sort((a, b) => {
-    const ia = listPos.has(a) ? listPos.get(a) : Number.MAX_SAFE_INTEGER;
-    const ib = listPos.has(b) ? listPos.get(b) : Number.MAX_SAFE_INTEGER;
-    if (ia !== ib) return ia - ib;
-    return a.localeCompare(b, 'tr');
-  });
-
-  const areas = [];
-  const worldIndex = { rooms: {}, mobiles: {}, objects: {} };
-
-  for (const filename of dirFiles) {
-    const fullPath = path.join(activeDir, filename);
+  const entries = listAreaFiles().map((filename) => {
     try {
-      const { parsed } = loadAreaCached(fullPath, filename);
-      const areaName = parsed.areaData?.Name || filename;
-      areas.push({
-        filename,
-        inAreaList: listPos.has(filename),
-        orderIndex: listPos.has(filename) ? listPos.get(filename) : null,
-        name: areaName,
-        builder: parsed.areaData?.Builder || '',
-        translator: parsed.areaData?.Translator || '',
-        language: parsed.areaData?.Language || '',
-        lowLevel: parsed.areaData?.Lowlevel ?? 0,
-        highLevel: parsed.areaData?.Highlevel ?? 0,
-        minVnum: parsed.areaData?.Minvnum ?? 0,
-        maxVnum: parsed.areaData?.Maxvnum ?? 0,
-        areaFlag: parsed.areaFlag || '',
-        counts: {
-          rooms: parsed.rooms.length,
-          mobiles: parsed.mobiles.length,
-          objects: parsed.objects.length,
-          resets: parsed.resets.length,
-          shops: parsed.shops.length,
-          specials: parsed.specials.filter((s) => !s.isComment).length,
-          omprogs: parsed.omprogs.filter((s) => !s.isComment).length,
-          practicers: parsed.practicers.filter((s) => !s.isComment).length,
-          olimits: parsed.olimits.filter((s) => !s.isComment).length,
-          helps: parsed.helps.length,
-          socials: parsed.socials.length,
-        },
-        warnings: parsed.warnings || [],
-      });
-
-      for (const r of parsed.rooms) {
-        worldIndex.rooms[r.vnum] = {
-          filename,
-          areaName,
-          name: r.name,
-          sectorType: r.sectorType,
-        };
-      }
-      for (const m of parsed.mobiles) {
-        worldIndex.mobiles[m.vnum] = {
-          filename,
-          areaName,
-          shortDescr: m.shortDescr,
-          level: m.level,
-        };
-      }
-      for (const o of parsed.objects) {
-        worldIndex.objects[o.vnum] = {
-          filename,
-          areaName,
-          shortDescr: o.shortDescr,
-          itemType: o.itemType,
-          level: o.level,
-        };
-      }
+      return loadAreaCached(path.join(activeDir, filename), filename).index;
     } catch (err) {
-      areas.push({
-        filename,
-        inAreaList: listPos.has(filename),
-        orderIndex: listPos.has(filename) ? listPos.get(filename) : null,
-        name: filename,
-        parseError: err.message,
-        counts: { rooms: 0, mobiles: 0, objects: 0, resets: 0, shops: 0, specials: 0, omprogs: 0, practicers: 0, olimits: 0, helps: 0, socials: 0 },
-      });
+      return { summary: { filename, name: filename, parseError: err.message, counts: { rooms: 0, mobiles: 0, objects: 0, resets: 0, shops: 0, specials: 0, omprogs: 0, practicers: 0, olimits: 0, helps: 0, socials: 0 } } };
     }
-  }
-
-  return {
-    directory: activeDir,
-    exists: true,
-    areas,
-    worldIndex,
-  };
+  });
+  return directorySnapshot(entries, readAreaListOrder(activeDir), activeDir);
 }
 
 const app = express();
@@ -302,92 +219,15 @@ app.post('/api/areas', (req, res) => {
 
 app.get('/api/search', (req, res) => {
   try {
-    const q = String(req.query.q || '').trim().toLocaleLowerCase('tr');
-    if (!q) return res.json({ results: [] });
-
-    const dirFiles = listAreaFiles().sort();
-
-    const results = [];
-    const limit = 80;
-
-    for (const filename of dirFiles) {
-      if (results.length >= limit) break;
-      const fullPath = path.join(activeDir, filename);
-      let parsed;
+    const entries = [];
+    for (const filename of listAreaFiles().sort()) {
       try {
-        parsed = loadAreaCached(fullPath, filename).parsed;
+        entries.push(loadAreaCached(path.join(activeDir, filename), filename).index);
       } catch {
-        continue;
-      }
-      const areaName = parsed.areaData?.Name || filename;
-
-      for (const r of parsed.rooms) {
-        if (results.length >= limit) break;
-        if (
-          String(r.vnum).includes(q) ||
-          (r.name || '').toLocaleLowerCase('tr').includes(q)
-        ) {
-          results.push({
-            kind: 'room',
-            filename,
-            areaName,
-            vnum: r.vnum,
-            title: r.name,
-            subtitle: `Oda #${r.vnum}`,
-          });
-        }
-      }
-      for (const m of parsed.mobiles) {
-        if (results.length >= limit) break;
-        if (
-          String(m.vnum).includes(q) ||
-          (m.shortDescr || '').toLocaleLowerCase('tr').includes(q) ||
-          (m.keywords || '').toLocaleLowerCase('tr').includes(q)
-        ) {
-          results.push({
-            kind: 'mobile',
-            filename,
-            areaName,
-            vnum: m.vnum,
-            title: m.shortDescr || m.keywords,
-            subtitle: `Yaratık #${m.vnum} · Sv.${m.level}`,
-          });
-        }
-      }
-      for (const o of parsed.objects) {
-        if (results.length >= limit) break;
-        if (
-          String(o.vnum).includes(q) ||
-          (o.shortDescr || '').toLocaleLowerCase('tr').includes(q) ||
-          (o.keywords || '').toLocaleLowerCase('tr').includes(q)
-        ) {
-          results.push({
-            kind: 'object',
-            filename,
-            areaName,
-            vnum: o.vnum,
-            title: o.shortDescr || o.keywords,
-            subtitle: `Eşya #${o.vnum} · ${o.itemType}`,
-          });
-        }
-      }
-      for (let idx = 0; idx < parsed.helps.length; idx++) {
-        if (results.length >= limit) break;
-        const h = parsed.helps[idx];
-        if ((h.keyword || '').toLocaleLowerCase('tr').includes(q)) {
-          results.push({
-            kind: 'help',
-            filename,
-            areaName,
-            vnum: idx,
-            title: h.keyword,
-            subtitle: `Yardım · Sv.${h.level}`,
-          });
-        }
+        // A malformed area can still be inspected in the sidebar.
       }
     }
-
-    res.json({ results });
+    res.json(searchCatalog(entries, req.query.q));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

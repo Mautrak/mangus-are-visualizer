@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { workspace } from '../workspace/index.js';
 import { Search, X, MapPin, Skull, Sword, BookOpen } from 'lucide-react';
 
 export default function GlobalSearchModal({ open, onClose, onJump }) {
@@ -25,9 +26,8 @@ export default function GlobalSearchModal({ open, onClose, onJump }) {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        const data = await res.json();
-        setResults(data.results || []);
+        const data = await workspace.search(q, controller.signal);
+        if (!controller.signal.aborted) setResults(data.results || []);
       } catch {
         if (!controller.signal.aborted) setResults([]);
       } finally {

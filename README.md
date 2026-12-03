@@ -2,6 +2,10 @@
 
 Mangus'un Türkçe `.are` dosyalarını gezmek ve düzenlemek için yerel bir harita editörü. UzakDiyarlar ARE Visualizer projesinin devamıdır. Oyun verileri [Mangus deposunda](https://github.com/Mautrak/mangus) bulunur.
 
+## Vercel sürümü
+
+Vercel, `npm run build:hosted` ile arayüzü ve herkese açık Mangus alanlarının sabit bir sürümünü yayımlar. Harita ve arama doğrudan tarayıcıda çalışır. **Kaydet** bu cihazdaki tarayıcı profiline yazar. Düzenlediğiniz alanı başka bir yere taşımak için **İndir** düğmesini kullanın.
+
 ## Çalıştırma
 
 Node.js 22 veya üzeri ve npm gerekir. İki depoyu aynı dizine klonladığınızda editör `../mangus/area` klasörünü bulur.
